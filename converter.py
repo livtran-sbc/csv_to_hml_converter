@@ -10,6 +10,11 @@ class CSVtoHMLConverter:
     def __init__(self, input_csv, reporting_center):
         self.input_csv = input_csv
         self.reporting_center = reporting_center
+        self.typing_methods_dict = {
+            'NGS': 'sbt-ngs',
+            'SSO': 'sbt-sso',
+            'RT-PCR': 'ssp'
+        }
 
     # main wrapper function
     def convert_csv_to_hml(self):
@@ -139,21 +144,33 @@ class CSVtoHMLConverter:
     # replace input typing method with appropriate node name
     def modify_typing_method(self, df):
 
-        typing_methods_dict = {
-            'NGS': 'sbt-ngs',
-            'SSO': 'sbt-sso',
-            'RT-PCR': 'ssp'
-        }
+        # remove white space and make typing methods all caps
+        df['typing_method'] = df['typing_method'].str.strip().str.upper()
 
-        for k, v in typing_methods_dict.items():
+        self.check_typing_methods(df)
+
+        for k, v in self.typing_methods_dict.items():
             df['typing_method'] = df['typing_method'].replace(k, v)
 
         return df
 
+    # function to check if input typing methods are valid
+    def check_typing_methods(self, df):
+
+        tm_error = df[~df['typing_method'].isin(self.typing_methods_dict)]
+
+        if not tm_error.empty:
+            error_rows = [str(row + 2) for row in tm_error.index]
+
+            raise Exception("The following rows have a typing method not accommodated by the converter: {}."
+                            " Accepted typing methods are 'NGS', 'SSO', and 'RT-PCR'.".format(', '.join(error_rows)))
+
+    # function to check if any rows are missing typing method
     def check_missing_rows(self, df):
 
         if all(df['typing_method'].isna()):
-            raise Exception("The `typing_method` column was not specified for any rows in the provided typing data. Please specify the typing method used in the input data.")
+            raise Exception("The `typing_method` column was not specified for any rows in the provided typing data."
+                            " Please specify the typing method used in the input data.")
 
         if any(df['typing_method'].isna()):
             missing_typing_method = df[df['typing_method'].isna()].index
@@ -162,8 +179,8 @@ class CSVtoHMLConverter:
             # so need to add 2 to each row missing typing method
             missing_rows = [str(row + 2) for row in missing_typing_method]
 
-            raise Exception("The following rows are missing an entry in the 'typing_method' column: {}. Please add the typing method for these rows.".format(
-                    ', '.join(missing_rows)))
+            raise Exception("The following rows are missing an entry in the 'typing_method' column: {}. "
+                            "Please add the typing method for these rows.".format( ', '.join(missing_rows)))
 
     def check_missing_columns(self, df):
 
